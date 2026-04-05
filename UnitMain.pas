@@ -17,7 +17,10 @@ uses
   FireDAC.DApt.Intf, FireDAC.Stan.Async, FireDAC.DApt, Data.DB,
   FireDAC.Comp.DataSet, FireDAC.Comp.Client, System.Bindings.Outputs,
   Fmx.Bind.Editors, Data.Bind.EngExt, Fmx.Bind.DBEngExt, Data.Bind.Components,
-  Data.Bind.DBScope, FMX.SearchBox, System.StrUtils, Xml.XMLDoc, Xml.XMLIntf, System.Generics.Collections, System.RegularExpressions;
+  Data.Bind.DBScope, FMX.SearchBox, System.StrUtils, Xml.XMLDoc, Xml.XMLIntf, System.Generics.Collections, System.RegularExpressions, Vcl.Dialogs, Winapi.ShellAPI;
+
+const
+  CurrentVersion = 'v1.0.0';
 
 type
   TgetOrgType = reference to function: Integer;
@@ -293,6 +296,7 @@ type
     NetHTTPClientCheckoPage2: TNetHTTPClient;
     SpeedButtonUpdate1: TSpeedButton;
     SpeedButtonUpdate2: TSpeedButton;
+    NetHTTPClientCheckUpdate: TNetHTTPClient;
     procedure EditINNChange(Sender: TObject);
     procedure NetHTTPClientReestr1RequestCompleted(const Sender: TObject;
       const AResponse: IHTTPResponse);
@@ -335,9 +339,12 @@ type
     procedure NetHTTPClientCheckoPage2RequestCompleted(const Sender: TObject;
       const AResponse: IHTTPResponse);
     procedure ButtonCalcInfoClick(Sender: TObject);
+    procedure NetHTTPClientCheckUpdateRequestCompleted(const Sender: TObject;
+      const AResponse: IHTTPResponse);
   private
     { Private declarations }
     LeftINNObjects, RightINNObjects: TList<TControl>;
+    procedure CheckUpdates();
     procedure ClearAnalytic();
     procedure GetOrgs(Sender: TObject);
     procedure ClearOrgFields(Sender: TObject);
@@ -380,6 +387,7 @@ uses UnitParser, DM, UnitOrgs, UnitSettings, UnitAutodetectData,
 
 procedure TForm1.FormCreate(Sender: TObject);
 begin
+  Caption := Caption + ' ' + CurrentVersion;
   leftINNObjects := TList<TControl>.Create;
   leftINNObjects.Add(MemoFullName1);
   leftINNObjects.Add(MemoBudgetLvlName1);
@@ -421,6 +429,45 @@ begin
 
   if not Assigned(FormCounterpartySettings) then Application.CreateForm(TFormCounterpartySettings, FormCounterpartySettings);
   if not Assigned(FormAutodetectData) then Application.CreateForm(TFormAutodetectData, FormAutodetectData);
+
+  CheckUpdates();
+end;
+
+// Проверка обновления на github
+procedure TForm1.CheckUpdates();
+var MyThread: TMyThread;
+    ReposURL: string;
+begin
+  MyThread := TMyThread.Create(True);
+  MyThread.FreeOnTerminate := True;
+  ReposURL := 'https://api.github.com/repos/virise-cloud/Analytic/releases/latest';
+
+  MyThread.CreateAnonymousThread(procedure begin
+    NetHTTPClientCheckUpdate.Get(ReposURL);
+  end).Start;
+end;
+
+// При получении ответа от github
+procedure TForm1.NetHTTPClientCheckUpdateRequestCompleted(const Sender: TObject;
+  const AResponse: IHTTPResponse);
+var LatestVersion, DownloadUrl: string;
+    JSONObject: TJSONObject;
+    JSONArray: TJSONArray;
+begin
+  JsonObject := TJsonObject.Create;
+  try
+    JsonObject.Parse(TEncoding.UTF8.getBytes(AResponse.ContentAsString(TEncoding.UTF8)), 0);
+    JsonObject.TryGetValue('tag_name', LatestVersion);
+    JsonObject.TryGetValue('assets[1].browser_download_url', DownloadUrl);
+    if CompareText(LatestVersion, CurrentVersion) > 0 then begin
+      if MessageDlg('Доступна новая версия '+LatestVersion+'. Скачать новую версию?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then begin
+        ShellExecute(0,'open',PChar(DownloadUrl),nil,nil,0);
+      end;
+    end;
+  finally
+    JsonObject.Free;
+    NetHTTPClientCheckUpdate.Free;
+  end;
 end;
 
 // При изменении размера окна

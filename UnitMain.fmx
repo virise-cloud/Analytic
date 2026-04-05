@@ -29225,4 +29225,12 @@ object Form1: TForm1
     Left = 192
     Top = 328
   end
+  object NetHTTPClientCheckUpdate: TNetHTTPClient
+    ConnectionTimeout = 20000
+    ResponseTimeout = 30000
+    UserAgent = 'Embarcadero URI Client/1.0'
+    OnRequestCompleted = NetHTTPClientCheckUpdateRequestCompleted
+    Left = 424
+    Top = 110
+  end
 end
